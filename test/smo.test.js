@@ -1000,6 +1000,27 @@ test('web version: every file the page needs, and a policy that forbids connecti
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
+test('web version, embedded in another site: no manifest and no service worker, same policy', () => {
+  const W = require('../build-web.js');
+  const os = require('os');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const page = W.webPage(html, { embedded: true });
+  assert.match(page, /<meta name="smo-host" content="embedded">/);
+  assert.match(page, /Content-Security-Policy[^>]*connect-src 'none'/);
+  assert.doesNotMatch(page, /rel="manifest"/);
+  assert.doesNotMatch(W.webPage(html), /smo-host/, 'the stand-alone web version is not marked as embedded');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'smo-emb-'));
+  try {
+    const files = W.build(out, { embedded: true });
+    assert.deepEqual(fs.readdirSync(out).sort(), files.slice().sort(), 'only the files it lists');
+    for (const f of ['index.html', 'core.js', 'local.js', 'app.js', 'style.css', 'embed.js']) assert.ok(files.includes(f), f);
+    // the embedding site chooses the theme: embed.js sets data-theme before the page is drawn, and the stylesheet obeys it
+    assert.match(page, /<script src="embed\.js"><\/script>[\s\S]*<link rel="stylesheet"/);
+    assert.match(fs.readFileSync(path.join(out, 'style.css'), 'utf8'), /:root\[data-theme="dark"\]/);
+    for (const f of ['sw.js', 'manifest.webmanifest']) assert.ok(!files.includes(f), 'no ' + f);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
 test('web version: changes to a picked folder use the same modules, checks and backups', async () => {
   const vm = require('vm');
   const W = require('../build-web.js');

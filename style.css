@@ -4,15 +4,27 @@
   --direct: #1f8f4e; --indirect: #1982a6; --model: #b77705; --unused: #c8372d;
   --measure: #7a4fd6; --column: #2456d6; --calc: #c2570c; --table: #55627a; --page: #1f8f4e; --visual: #0e8a8a;
   --code: #f1f3f7;
+  --on-accent: #fff; --on-danger: #fff;
 }
+/* Dark: when the browser prefers it, unless the page says otherwise with data-theme on <html>. An embedding site
+   sets that (embed.js, build-web.js --embedded), so the tool follows the site's own light or dark switch. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #12151b; --panel: #1a1f28; --line: #2c3442; --text: #e6e9ef; --muted: #96a0b3;
     --accent: #7ea2ff; --accent-soft: #1f2b4a;
     --direct: #4cc37f; --indirect: #4fb6da; --model: #e0a63a; --unused: #f0736a;
     --measure: #a98bf0; --column: #7ea2ff; --calc: #f09a55; --table: #9aa6bd; --page: #4cc37f; --visual: #3fc1c1;
     --code: #141922;
+    --on-accent: #0d1220; --on-danger: #1a0d0c;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --panel: #1a1f28; --line: #2c3442; --text: #e6e9ef; --muted: #96a0b3;
+  --accent: #7ea2ff; --accent-soft: #1f2b4a;
+  --direct: #4cc37f; --indirect: #4fb6da; --model: #e0a63a; --unused: #f0736a;
+  --measure: #a98bf0; --column: #7ea2ff; --calc: #f09a55; --table: #9aa6bd; --page: #4cc37f; --visual: #3fc1c1;
+  --code: #141922;
+  --on-accent: #0d1220; --on-danger: #1a0d0c;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -20,8 +32,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Se
 button, input, select { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { button.primary { color: #0d1220; } }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 input[type=text], input[type=search], select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
 
 .top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -122,8 +133,7 @@ code { background: var(--code); border-radius: 4px; padding: 0 4px; }
 .selbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
 .selbar[hidden] { display: none; }
 .grow { flex: 1; }
-button.danger { background: var(--unused); border-color: var(--unused); color: #fff; }
-@media (prefers-color-scheme: dark) { button.danger { color: #1a0d0c; } }
+button.danger { background: var(--unused); border-color: var(--unused); color: var(--on-danger); }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; max-width: 580px; width: calc(100% - 32px); }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
 dialog h2 { margin: 0 0 8px; font-size: 18px; }
@@ -162,8 +172,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .tabs button { border: 0; border-radius: 0; background: var(--panel); padding: 5px 14px; }
-.tabs button.on { background: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { .tabs button.on { color: #0d1220; } }
+.tabs button.on { background: var(--accent); color: var(--on-accent); }
 .left[hidden] { display: none; }
 .split.wide { grid-template-columns: minmax(480px, 66fr) minmax(320px, 34fr); }
 @media (max-width: 980px) { .split.wide { grid-template-columns: 1fr; } }
@@ -268,4 +277,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 body.noserver .web { display: block; }
 body.noserver .srv { display: none; }
 .webnote { border-top: 1px solid var(--line); padding-top: 10px; }
+/* embedded in another site: that site shows the title; nothing to install */
+.emb { display: none; }
+body.embedded .emb { display: block; }
+body.embedded .top h1, body.embedded .pwa { display: none; }
 .drop a, #noModel a { color: var(--accent); }

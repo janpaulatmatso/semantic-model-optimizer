@@ -239,7 +239,10 @@
   const webEdition = !!document.querySelector('meta[name="smo-edition"][content="web"]');
   const noServer = !location.protocol.startsWith('http') || webEdition;
   document.body.classList.toggle('noserver', noServer);
-  if (webEdition) installableApp();
+  // embedded (build-web.js --embedded): the web version inside another site's page, which brings its own title, language and login
+  const embedded = !!document.querySelector('meta[name="smo-host"][content="embedded"]');
+  document.body.classList.toggle('embedded', embedded);
+  if (webEdition && !embedded) installableApp();
   if (!noServer) {
     fetch('api/ping').then(r => r.ok && r.json()).then(j => { if (j && j.ok) {
       state.server = true;

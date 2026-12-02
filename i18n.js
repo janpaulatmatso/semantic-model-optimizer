@@ -5,7 +5,10 @@
   'use strict';
   const KEY = 'smo.lang';
   let lang = 'en';
-  try { lang = localStorage.getItem(KEY) || 'en'; } catch (e) { /* storage unavailable */ }
+  // embedded in another site (build-web.js --embedded): that site chooses the language, with ?lang=nl on the page address
+  const embedded = !!document.querySelector('meta[name="smo-host"][content="embedded"]');
+  if (embedded) lang = new URLSearchParams(location.search).get('lang') === 'nl' ? 'nl' : 'en';
+  else try { lang = localStorage.getItem(KEY) || 'en'; } catch (e) { /* storage unavailable */ }
 
   const NL = {
     // header and loading
@@ -124,7 +127,7 @@
   btn.title = 'Switch language / Wissel van taal';
   btn.onclick = () => { try { localStorage.setItem(KEY, lang === 'nl' ? 'en' : 'nl'); } catch (e) { /* storage unavailable */ } location.reload(); };
   const host = document.querySelector('.top .load');
-  if (host) host.appendChild(btn);
+  if (host && !embedded) host.appendChild(btn);
 
   if (lang === 'nl') {
     document.documentElement.lang = 'nl';

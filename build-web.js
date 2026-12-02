@@ -1,8 +1,10 @@
 /* Builds the web version: the interface as static files that run in the browser only.
- *   node build-web.js [outDir]   (default dist/web)
+ *   node build-web.js [outDir] [--embedded]   (default dist/web)
  * It takes every local script, stylesheet and icon that index.html refers to, so the list never runs out of date.
  * The page gets a Content Security Policy that forbids every connection: whatever is loaded stays in the browser.
- * It is also an installable app (PWA): a manifest, icons and a service worker that keeps the files for offline use. */
+ * It is also an installable app (PWA): a manifest, icons and a service worker that keeps the files for offline use.
+ * --embedded builds it for a page inside another site (an iframe behind that site's login): no manifest and no service
+ * worker, so nothing keeps working after the login ends, and the page hides its own title and language switch. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -58,7 +60,8 @@ globalThis.SMOLocal = local;
 }
 
 /** The page as published: with the policy, the edition marker, the manifest, and local.js. */
-function webPage(html) {
+function webPage(html, opts) {
+  const embedded = !!(opts && opts.embedded);
   if (!/<meta charset="utf-8">/i.test(html)) throw new Error('index.html has no <meta charset="utf-8">');
   if (!/<script src="core.js"><\/script>/.test(html)) throw new Error('index.html has no <script src="core.js">');
   html = html.replace('<script src="core.js"></script>', '<script src="core.js"></script>\n<script src="local.js"></script>');
@@ -66,11 +69,21 @@ function webPage(html) {
     '$1',
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
     '<meta name="smo-edition" content="web">',
-    '<link rel="manifest" href="manifest.webmanifest">',
+    embedded ? '<meta name="smo-host" content="embedded">\n<script src="embed.js"></script>' : '<link rel="manifest" href="manifest.webmanifest">',
     '<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">',
     '<meta name="theme-color" content="#12151b" media="(prefers-color-scheme: dark)">',
   ].join('\n'));
 }
+
+/** embed.js, embedded version only: runs in <head>, so the page is drawn in the right theme at once. */
+const EMBED = `/* Semantic Model Optimizer, embedded in another site: that site chooses light or dark, with ?theme=light or
+ * ?theme=dark on the page address. Later it can change data-theme on <html> itself. Built by build-web.js. */
+(function () {
+  'use strict';
+  var theme = new URLSearchParams(location.search).get('theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+})();
+`;
 
 /** The app manifest: how it looks once installed, and which files Windows may open with it. */
 function manifest() {
@@ -117,7 +130,8 @@ self.addEventListener('fetch', e => {
 `;
 }
 
-function build(out) {
+function build(out, opts) {
+  const embedded = !!(opts && opts.embedded);
   const root = __dirname;
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   fs.rmSync(out, { recursive: true, force: true });
@@ -126,14 +140,18 @@ function build(out) {
     'favicon.ico': () => icon.ico([16, 32, 48, 256]), 'icon.png': () => icon.png(256),
     'icon-192.png': () => icon.png(192), 'icon-512.png': () => icon.png(512),
   };
-  const files = assets(html).concat(['icon-192.png', 'icon-512.png'].filter(f => !assets(html).includes(f)));
+  const files = assets(html).concat(embedded ? [] : ['icon-192.png', 'icon-512.png'].filter(f => !assets(html).includes(f)));
   const write = (f, body) => fs.writeFileSync(path.join(out, f), body);
   for (const f of files) {
     if (generated[f]) write(f, generated[f]());
     else fs.copyFileSync(path.join(root, f), path.join(out, f));
   }
-  write('index.html', webPage(html));
+  write('index.html', webPage(html, opts));
   write('local.js', localBundle());
+  if (embedded) {
+    write('embed.js', EMBED);
+    return ['index.html', 'local.js', 'embed.js'].concat(files);
+  }
   write('manifest.webmanifest', JSON.stringify(manifest(), null, 2));
   const all = ['index.html', 'local.js', 'manifest.webmanifest'].concat(files);
   // the version is a hash of every file, so a changed file means a new service worker and fresh files for everyone
@@ -145,8 +163,10 @@ function build(out) {
 }
 
 if (require.main === module) {
-  const out = path.resolve(process.argv[2] || path.join(__dirname, 'dist', 'web'));
-  const files = build(out);
+  const args = process.argv.slice(2);
+  const embedded = args.includes('--embedded');
+  const out = path.resolve(args.find(a => !a.startsWith('--')) || path.join(__dirname, 'dist', embedded ? 'embedded' : 'web'));
+  const files = build(out, { embedded });
   console.log('Web version in ' + out + ': ' + files.join(', '));
 }
 
